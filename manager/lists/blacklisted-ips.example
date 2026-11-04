@@ -1,0 +1,2 @@
+# Purpose: Example-only blocked IP indicator list format; contains no real indicators. Runs on: Linux Wazuh manager CTI/list-processing host.
+# Add reviewed indicator examples in the format expected by the selected Wazuh CDB integration.

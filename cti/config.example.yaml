@@ -1,0 +1,3 @@
+# Purpose: Example CTI source and processing configuration with no credentials or live endpoint. Runs on: Linux manager or development machine running the CTI Python modules.
+feeds: []
+output_path: /var/ossec/etc/lists/netwatch-placeholder

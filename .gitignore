@@ -1,0 +1,20 @@
+# Purpose: Exclude credentials, machine-specific state, logs, generated databases, and real IP data from commits. Runs on: Git clients on all developer and deployment machines.
+.env
+.env.*
+!.env.example
+**/*secret*
+**/*credential*
+**/*api-key*
+**/*apikey*
+**/*token*
+**/client_secret*
+**/agent.key
+**/client.keys
+**/*.key
+**/logs/
+**/*.log
+**/*.cdb
+**/*real-ip*
+**/*real_ips*
+**/*production-ip*
+**/*production_ips*

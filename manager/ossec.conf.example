@@ -1,0 +1,5 @@
+<!-- Purpose: Example Wazuh manager configuration fragment placeholder. Runs on: Linux host running the Wazuh manager. -->
+<!-- Replace this documented placeholder with a reviewed, version-compatible configuration before use. -->
+<ossec_config>
+  <!-- Add approved manager settings here. -->
+</ossec_config>

@@ -1,0 +1,2 @@
+# Purpose: Example-only allowlist format for protected lab systems; contains no real addresses. Runs on: Linux Wazuh manager and authorized response hosts.
+# Keep deployment-specific trusted entries outside version control.

@@ -1,0 +1,4 @@
+<!-- Purpose: Placeholder for locally maintained Wazuh detection rules. Runs on: Linux Wazuh manager. -->
+<group name="netwatch,">
+  <!-- Add reviewed local rules with unique IDs and documented test cases here. -->
+</group>

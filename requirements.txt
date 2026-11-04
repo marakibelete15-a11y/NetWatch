@@ -1,0 +1,4 @@
+# Purpose: Minimal Python dependencies for CTI and watchlist utilities and their unit tests. Runs on: Linux manager/development machines running Python 3.
+requests
+PyYAML
+pytest

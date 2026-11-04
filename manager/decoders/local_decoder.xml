@@ -1,0 +1,4 @@
+<!-- Purpose: Placeholder for local Wazuh event decoders. Runs on: Linux Wazuh manager. -->
+<decoder name="netwatch-placeholder">
+  <!-- Define and validate a decoder only when a documented event format is available. -->
+</decoder>

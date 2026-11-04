@@ -1,0 +1,2 @@
+# Purpose: Placeholder auditd rules for approved Ubuntu lab telemetry. Runs on: Ubuntu endpoint with auditd installed.
+# Add reviewed rules and validate their performance before deployment.

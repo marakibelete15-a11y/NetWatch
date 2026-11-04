@@ -1,0 +1,9 @@
+# Purpose: Placeholder systemd timer for scheduling watchlist processing. Runs on: Linux systemd manager/service host.
+[Unit]
+Description=NetWatch watchlist schedule placeholder
+
+[Timer]
+# Configure an approved schedule before enabling.
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,4 @@
+<!-- Purpose: Placeholder Sysmon event collection configuration. Runs on: Windows endpoint with Sysmon installed. -->
+<Sysmon schemaversion="">
+  <!-- Select a schema-compatible, reviewed Sysmon policy before deployment. -->
+</Sysmon>

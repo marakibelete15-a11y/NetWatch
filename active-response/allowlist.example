@@ -1,0 +1,2 @@
+# Purpose: Example-only protected host allowlist format for active response; contains no real addresses. Runs on: Linux/Windows response hosts as consumed by reviewed response tooling.
+# Keep environment-specific trusted entries outside version control.

@@ -1,0 +1,7 @@
+# Purpose: Placeholder systemd unit for the watchlist Python workflow. Runs on: Linux systemd manager/service host.
+[Unit]
+Description=NetWatch watchlist service placeholder
+
+[Service]
+Type=oneshot
+# Set a reviewed ExecStart and least-privilege service account before use.
