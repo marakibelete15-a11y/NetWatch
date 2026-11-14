@@ -1,3 +1,43 @@
 # Purpose: Example CTI source and processing configuration with no credentials or live endpoint. Runs on: Linux manager or development machine running the CTI Python modules.
-feeds: []
-output_path: /var/ossec/etc/lists/netwatch-placeholder
+# NetWatch Cyber Threat Intelligence (CTI) Configuration
+
+# Destination Wazuh CDB list path
+output_path: /var/ossec/etc/lists/blacklisted-ips
+
+# Path to system allowlist (IPs and CIDRs never blocked or blacklisted)
+allowlist_path: /var/ossec/etc/lists/allowlist
+
+# General settings
+settings:
+  # In production, RFC 1918 private IPs are discarded.
+  # Set to true only in the isolated university lab to allow testing with local LAN IPs (default false, comment: set true for lab testing only).
+  allow_private_ips: false
+
+  # Enforce current-calendar-year filter (FR-2.2). Undated entries are kept as current.
+  current_year_only: true
+
+  # HTTP request timeout in seconds
+  request_timeout: 30
+
+  # Wazuh makelists binary path for CDB compilation
+  wazuh_makelists_path: /var/ossec/bin/wazuh-makelists
+
+# Threat Intelligence Feeds (FR-2.1, FR-7.4)
+feeds:
+  - name: feodo_tracker
+    enabled: true
+    parser: feodo_json
+    url: https://feodotracker.abuse.ch/downloads/ipblocklist.json
+    headers:
+      User-Agent: NetWatch-SOCaaS/1.0
+
+  - name: abuseipdb
+    enabled: true
+    parser: abuseipdb_json
+    url: https://api.abuseipdb.com/api/v2/blacklist
+    # Reads secret API key securely from environment variable, never store tokens in this file (Rule 3, SR-4)
+    auth_env: ABUSEIPDB_API_KEY
+    headers:
+      Accept: application/json
+    params:
+      confidenceMinimum: 90
