@@ -1,9 +1,12 @@
-# Purpose: Placeholder systemd timer for scheduling the CTI workflow. Runs on: Linux systemd manager/service host.
+# Purpose: Systemd timer for scheduling the NetWatch CTI workflow. Runs on: Linux Wazuh manager host.
 [Unit]
-Description=NetWatch CTI schedule placeholder
+Description=NetWatch CTI Schedule Timer (runs every 6 hours)
+Requires=cti.service
 
 [Timer]
-# Configure an approved schedule before enabling.
+OnCalendar=*-*-* 00/6:00:00
+Persistent=true
+RandomizedDelaySec=300
 
 [Install]
 WantedBy=timers.target

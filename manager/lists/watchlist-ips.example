@@ -1,2 +1,5 @@
 # Purpose: Example-only IP watchlist format; contains no real indicators. Runs on: Linux Wazuh manager/watchlist host.
-# Add reviewed test indicators only in a controlled lab.
+# NetWatch Offender Watchlist (RFC 5737 synthetic examples)
+# Format: <IP>:
+198.51.100.90:
+203.0.113.99:

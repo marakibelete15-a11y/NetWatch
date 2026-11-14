@@ -1,4 +1,36 @@
-<!-- Purpose: Placeholder Sysmon event collection configuration. Runs on: Windows endpoint with Sysmon installed. -->
-<Sysmon schemaversion="">
-  <!-- Select a schema-compatible, reviewed Sysmon policy before deployment. -->
+<!-- Purpose: Sysmon event collection configuration for NetWatch Windows endpoints. Runs on: Windows endpoint with Sysmon installed. -->
+<!-- NetWatch Windows Sysmon Configuration (FR-1.3) -->
+<Sysmon schemaversion="4.90">
+  <HashAlgorithms>md5,sha256,IMPHASH</HashAlgorithms>
+  <EventFiltering>
+
+    <!-- Event ID 1: Process Creation -->
+    <RuleGroup name="ProcessCreation" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <Image condition="end with">cmd.exe</Image>
+        <Image condition="end with">powershell.exe</Image>
+        <Image condition="end with">pwsh.exe</Image>
+        <Image condition="end with">net.exe</Image>
+        <Image condition="end with">net1.exe</Image>
+        <Image condition="end with">whoami.exe</Image>
+      </ProcessCreate>
+    </RuleGroup>
+
+    <!-- Event ID 3: Network Connection (Log inbound/outbound TCP/UDP) -->
+    <RuleGroup name="NetworkConnection" groupRelation="or">
+      <NetworkConnect onmatch="include">
+        <DestinationPort condition="is">22</DestinationPort>
+        <DestinationPort condition="is">3389</DestinationPort>
+        <DestinationPort condition="is">445</DestinationPort>
+        <DestinationPort condition="is">80</DestinationPort>
+        <DestinationPort condition="is">443</DestinationPort>
+      </NetworkConnect>
+    </RuleGroup>
+
+    <!-- Event ID 7: Image Loaded (DLLs) -->
+    <RuleGroup name="ImageLoad" groupRelation="or">
+      <ImageLoad onmatch="exclude" />
+    </RuleGroup>
+
+  </EventFiltering>
 </Sysmon>

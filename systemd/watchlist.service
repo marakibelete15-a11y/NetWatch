@@ -1,7 +1,19 @@
-# Purpose: Placeholder systemd unit for the watchlist Python workflow. Runs on: Linux systemd manager/service host.
+# Purpose: Systemd unit for the NetWatch watchlist processing workflow. Runs on: Linux Wazuh manager host.
 [Unit]
-Description=NetWatch watchlist service placeholder
+Description=NetWatch Offender Watchlist Processing Service
+After=network.target wazuh-manager.service
+Wants=wazuh-manager.service
 
 [Service]
 Type=oneshot
-# Set a reviewed ExecStart and least-privilege service account before use.
+User=root
+Group=ossec
+WorkingDirectory=/opt/netwatch
+ExecStart=/usr/bin/python3 -m watchlist.main run --compile
+StandardOutput=journal
+StandardError=journal
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

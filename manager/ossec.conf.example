@@ -1,5 +1,102 @@
-<!-- Purpose: Example Wazuh manager configuration fragment placeholder. Runs on: Linux host running the Wazuh manager. -->
-<!-- Replace this documented placeholder with a reviewed, version-compatible configuration before use. -->
+<!-- Purpose: Example Wazuh manager configuration fragment registering NetWatch rules, lists, and Active Response commands. Runs on: Linux Wazuh manager. -->
 <ossec_config>
-  <!-- Add approved manager settings here. -->
+
+  <!-- 1. Ruleset Configuration: Register NetWatch CDB Lists (FR-2.5, FR-2.11) -->
+  <ruleset>
+    <!-- Standard ruleset declarations -->
+    <decoder_dir>ruleset/decoders</decoder_dir>
+    <rule_dir>ruleset/rules</rule_dir>
+    <rule_exclude>0215-policy_rules.xml</rule_exclude>
+    <list>etc/lists/audit-keys</list>
+
+    <!-- Custom NetWatch Decoders and Rules -->
+    <decoder_dir>etc/decoders</decoder_dir>
+    <rule_dir>etc/rules</rule_dir>
+
+    <!-- NetWatch Constant Database (CDB) Lists -->
+    <list>etc/lists/blacklisted-ips</list>
+    <list>etc/lists/watchlist-ips</list>
+  </ruleset>
+
+  <!-- 2. Active Response Command Definitions (FR-4.1, FR-4.6) -->
+  <command>
+    <name>netwatch-block-linux</name>
+    <executable>netwatch-block.sh</executable>
+    <timeout_allowed>yes</timeout_allowed>
+  </command>
+
+  <command>
+    <name>netwatch-block-windows</name>
+    <executable>netwatch-block.ps1</executable>
+    <timeout_allowed>yes</timeout_allowed>
+  </command>
+
+  <!-- 3. Active Response Triggers (SRS Section 3.6 & Contract) -->
+
+  <!-- Permanent block on CTI IoC match (Rule 100100) -->
+  <active-response>
+    <command>netwatch-block-linux</command>
+    <location>local</location>
+    <rules_id>100100</rules_id>
+  </active-response>
+  <active-response>
+    <command>netwatch-block-windows</command>
+    <location>local</location>
+    <rules_id>100100</rules_id>
+  </active-response>
+
+  <!-- Timed block on repeated failed logins below threshold (Rule 100111) -->
+  <active-response>
+    <command>netwatch-block-linux</command>
+    <location>local</location>
+    <rules_id>100111</rules_id>
+    <timeout>180</timeout>
+  </active-response>
+  <active-response>
+    <command>netwatch-block-windows</command>
+    <location>local</location>
+    <rules_id>100111</rules_id>
+    <timeout>180</timeout>
+  </active-response>
+
+  <!-- Permanent block on Brute Force threshold exceeded (Rule 100112) -->
+  <active-response>
+    <command>netwatch-block-linux</command>
+    <location>local</location>
+    <rules_id>100112</rules_id>
+  </active-response>
+  <active-response>
+    <command>netwatch-block-windows</command>
+    <location>local</location>
+    <rules_id>100112</rules_id>
+  </active-response>
+
+  <!-- Permanent block on Port Scan threshold exceeded (Rule 100121) -->
+  <active-response>
+    <command>netwatch-block-linux</command>
+    <location>local</location>
+    <rules_id>100121</rules_id>
+  </active-response>
+  <active-response>
+    <command>netwatch-block-windows</command>
+    <location>local</location>
+    <rules_id>100121</rules_id>
+  </active-response>
+
+  <!-- 4. Manager Telemetry Log Inputs (FR-1.3) -->
+  <localfile>
+    <log_format>syslog</log_format>
+    <location>/var/log/auth.log</location>
+  </localfile>
+
+  <localfile>
+    <log_format>syslog</log_format>
+    <location>/var/log/kern.log</location>
+  </localfile>
+
+  <localfile>
+    <log_format>syslog</log_format>
+    <location>/var/log/ufw.log</location>
+  </localfile>
+
 </ossec_config>

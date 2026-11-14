@@ -1,0 +1,7 @@
+# Purpose: Synthetic allowlist fixture for unit testing. Runs on: Pytest unit test suite.
+# NetWatch Test Allowlist
+192.0.2.1
+192.0.2.2
+192.0.2.128/25
+# Gateway / admin machine
+203.0.113.254

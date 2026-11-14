@@ -1,2 +1,29 @@
-# Purpose: Placeholder auditd rules for approved Ubuntu lab telemetry. Runs on: Ubuntu endpoint with auditd installed.
-# Add reviewed rules and validate their performance before deployment.
+# Purpose: Auditd security rules for Ubuntu endpoint telemetry. Runs on: Ubuntu endpoint with auditd installed.
+# NetWatch Linux Auditd Rules (FR-1.3)
+
+# Delete all previous rules
+-D
+
+# Buffer size
+-b 8192
+
+# Failure mode (1=printk, 2=panic)
+-f 1
+
+# Monitor SSH and authentication files
+-w /etc/pam.d/ -p wa -k pam_modification
+-w /etc/shadow -p rwa -k shadow_access
+-w /etc/passwd -p rwa -k passwd_access
+-w /etc/security/ -p wa -k security_config
+-w /etc/ssh/sshd_config -p wa -k sshd_config
+
+# Monitor identity and privilege escalation
+-w /bin/su -p x -k priv_escalation
+-w /usr/bin/sudo -p x -k priv_escalation
+-w /etc/sudoers -p wa -k sudoers_modification
+-w /etc/sudoers.d/ -p wa -k sudoers_modification
+
+# Monitor network interface changes and firewall manipulation
+-w /sbin/iptables -p x -k firewall_change
+-w /sbin/nft -p x -k firewall_change
+-w /sbin/ufw -p x -k firewall_change

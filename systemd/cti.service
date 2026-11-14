@@ -1,7 +1,19 @@
-# Purpose: Placeholder systemd unit for the CTI Python workflow. Runs on: Linux systemd manager/service host.
+# Purpose: Systemd unit for the NetWatch CTI scheduled workflow. Runs on: Linux Wazuh manager host.
 [Unit]
-Description=NetWatch CTI service placeholder
+Description=NetWatch Cyber Threat Intelligence (CTI) Ingestion Service
+After=network-online.target wazuh-manager.service
+Wants=network-online.target
 
 [Service]
 Type=oneshot
-# Set a reviewed ExecStart and least-privilege service account before use.
+User=root
+Group=ossec
+WorkingDirectory=/opt/netwatch
+ExecStart=/usr/bin/python3 -m cti.main --config /etc/netwatch/cti.yaml --compile
+StandardOutput=journal
+StandardError=journal
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -1,9 +1,12 @@
-# Purpose: Placeholder systemd timer for scheduling watchlist processing. Runs on: Linux systemd manager/service host.
+# Purpose: Systemd timer for scheduling NetWatch watchlist processing. Runs on: Linux Wazuh manager host.
 [Unit]
-Description=NetWatch watchlist schedule placeholder
+Description=NetWatch Watchlist Incremental Processing Timer (runs every 1 minute)
+Requires=watchlist.service
 
 [Timer]
-# Configure an approved schedule before enabling.
+OnBootSec=1min
+OnUnitActiveSec=1min
+Persistent=true
 
 [Install]
 WantedBy=timers.target

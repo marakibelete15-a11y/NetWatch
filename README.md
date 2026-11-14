@@ -23,11 +23,13 @@ Windows / Ubuntu agents → Wazuh manager → alerts → watchlist service
 
 ## Documentation
 
+- [Shared Contract](docs/contract.md)
 - [Architecture](docs/architecture.md)
 - [Installation](docs/install.md)
 - [Configuration](docs/configuration.md)
 - [Testing](docs/testing.md)
 - [Attack simulation](docs/attack-simulation.md)
+- [False positives guide](docs/false-positives.md)
 - [Demo guide](docs/demo-guide.md)
 - [Contributing](docs/contributing.md)
 

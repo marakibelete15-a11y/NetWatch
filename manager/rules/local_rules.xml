@@ -1,4 +1,79 @@
-<!-- Purpose: Placeholder for locally maintained Wazuh detection rules. Runs on: Linux Wazuh manager. -->
+<!-- Purpose: Custom Wazuh detection rules for NetWatch CTI matches, brute force, port scans, and watchlist tracking. Runs on: Linux Wazuh manager. -->
+<!-- NetWatch Detection Rules (FR-3.2 - FR-3.10) -->
+
 <group name="netwatch,">
-  <!-- Add reviewed local rules with unique IDs and documented test cases here. -->
+
+  <!-- Rule 100100: Malicious IP match from CTI blacklisted-ips CDB list -->
+  <rule id="100100" level="12">
+    <list field="srcip" lookup="address_match_key">etc/lists/blacklisted-ips</list>
+    <description>NetWatch: Inbound connection from threat intelligence malicious IP ($(srcip))</description>
+    <mitre>
+      <id>T1071</id>
+    </mitre>
+    <group>threat_intel,cti_match,</group>
+  </rule>
+
+  <!-- Rule 100110: Failed-login base rule (aggregates SSH, PAM, Windows 4625) -->
+  <rule id="100110" level="3">
+    <if_sid>5710, 5716, 5503, 60122, 18152</if_sid>
+    <description>NetWatch: Base failed login attempt (SSH or Windows logon/RDP)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <!-- Rule 100111: Repeated attempts below brute-force threshold (timed block trigger) -->
+  <rule id="100111" level="5" frequency="3" timeframe="120">
+    <if_matched_sid>100110</if_matched_sid>
+    <same_source_ip />
+    <description>NetWatch: Repeated failed logins below threshold from $(srcip) (timed block candidate)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>authentication_failures,repeated_attempts,</group>
+  </rule>
+
+  <!-- Rule 100112: Brute force over threshold (permanent block & watchlist trigger) -->
+  <rule id="100112" level="10" frequency="8" timeframe="120">
+    <if_matched_sid>100110</if_matched_sid>
+    <same_source_ip />
+    <description>NetWatch: Authentication brute-force attack detected over threshold from $(srcip)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>authentication_failures,brute_force,</group>
+  </rule>
+
+  <!-- Rule 100120: Firewall drop / refused connection base rule -->
+  <rule id="100120" level="3">
+    <decoded_as>netwatch-firewall,netwatch-win-firewall</decoded_as>
+    <description>NetWatch: Inbound packet dropped or refused by host firewall from $(srcip)</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+    <group>firewall_drop,</group>
+  </rule>
+
+  <!-- Rule 100121: Port scan over threshold (permanent block & watchlist trigger) -->
+  <rule id="100121" level="10" frequency="10" timeframe="60">
+    <if_matched_sid>100120</if_matched_sid>
+    <same_source_ip />
+    <description>NetWatch: Network port scan detected over threshold from $(srcip)</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+    <group>port_scan,recon,</group>
+  </rule>
+
+  <!-- Rule 100130: Any activity from previously watchlisted IP -->
+  <rule id="100130" level="9">
+    <list field="srcip" lookup="address_match_key">etc/lists/watchlist-ips</list>
+    <description>NetWatch: Telemetry or login activity from watchlisted offender IP ($(srcip))</description>
+    <mitre>
+      <id>T1078</id>
+    </mitre>
+    <group>watchlist_match,</group>
+  </rule>
+
 </group>

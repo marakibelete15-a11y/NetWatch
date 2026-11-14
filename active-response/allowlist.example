@@ -1,2 +1,20 @@
-# Purpose: Example-only protected host allowlist format for active response; contains no real addresses. Runs on: Linux/Windows response hosts as consumed by reviewed response tooling.
-# Keep environment-specific trusted entries outside version control.
+# Purpose: Example allowlist format for protected lab systems. Runs on: Linux Wazuh manager and authorized response endpoints.
+# NetWatch System Allowlist (FR-4.9, SR-5, SR-10)
+# Hosts and networks listed here are NEVER blocked by Active Response and NEVER enrolled in the watchlist.
+# Format: One IPv4/IPv6 address or CIDR notation per line. Comments start with '#'.
+
+# Local loopback interfaces
+127.0.0.1
+::1
+
+# Core Wazuh Manager and SOC Analyst Workstations (RFC 5737 synthetic examples)
+192.0.2.1
+192.0.2.2
+
+# Management Subnet
+192.0.2.128/25
+
+# Lab Default Gateway / DNS Resolver
+203.0.113.254
+
+# NOTE: The Kali attack test machine is deliberately NOT on this allowlist (SR-8).

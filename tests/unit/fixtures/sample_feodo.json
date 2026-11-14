@@ -1,0 +1,38 @@
+[
+  {
+    "_comment": "Purpose: Synthetic Feodo Tracker test fixture using RFC 5737 addresses. Runs on: Pytest unit test suite.",
+    "ip_address": "198.51.100.10",
+    "malware": "Emotet",
+    "first_seen_utc": "2026-02-14 09:12:00"
+  },
+  {
+    "ip_address": "198.51.100.11",
+    "malware": "QakBot",
+    "first_seen_utc": "2026-03-01 14:30:00"
+  },
+  {
+    "ip_address": "198.51.100.10",
+    "malware": "Duplicate-Check",
+    "first_seen_utc": "2026-03-02 10:00:00"
+  },
+  {
+    "ip_address": "127.0.0.1",
+    "malware": "Loopback-Test",
+    "first_seen_utc": "2026-01-01 00:00:00"
+  },
+  {
+    "ip_address": "10.1.2.3",
+    "malware": "Private-Subnet-Test",
+    "first_seen_utc": "2026-02-01 12:00:00"
+  },
+  {
+    "ip_address": "999.999.999.999",
+    "malware": "Malformed-Test",
+    "first_seen_utc": "2026-01-01 00:00:00"
+  },
+  {
+    "ip_address": "192.0.2.1",
+    "malware": "Allowlist-Exclusion-Test",
+    "first_seen_utc": "2026-02-10 11:00:00"
+  }
+]

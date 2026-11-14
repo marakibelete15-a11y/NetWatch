@@ -1,0 +1,38 @@
+{
+  "_comment": "Purpose: Synthetic AbuseIPDB test fixture using RFC 5737 addresses. Runs on: Pytest unit test suite.",
+  "meta": {
+    "generatedAt": "2026-05-01T12:00:00+00:00"
+  },
+  "data": [
+    {
+      "ipAddress": "203.0.113.20",
+      "abuseConfidenceScore": 100,
+      "lastReportedAt": "2026-04-10T08:30:00+00:00"
+    },
+    {
+      "ipAddress": "203.0.113.21",
+      "abuseConfidenceScore": 95,
+      "lastReportedAt": "2026-04-12T10:00:00+00:00"
+    },
+    {
+      "ipAddress": "203.0.113.20",
+      "abuseConfidenceScore": 100,
+      "lastReportedAt": "2026-04-15T11:00:00+00:00"
+    },
+    {
+      "ipAddress": "192.168.1.100",
+      "abuseConfidenceScore": 90,
+      "lastReportedAt": "2026-03-01T00:00:00+00:00"
+    },
+    {
+      "ipAddress": "192.0.2.1",
+      "abuseConfidenceScore": 100,
+      "lastReportedAt": "2026-04-01T00:00:00+00:00"
+    },
+    {
+      "ipAddress": "bad-data-not-an-ip;echo 'hacked'",
+      "abuseConfidenceScore": 100,
+      "lastReportedAt": "2026-01-01T00:00:00+00:00"
+    }
+  ]
+}
