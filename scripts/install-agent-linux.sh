@@ -4,17 +4,18 @@
 
 set -euo pipefail
 
+if [[ $# -lt 1 || -z "${1:-}" || "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    echo "Error: Missing required argument: Manager IP or hostname." >&2
+    echo "Usage: $0 <MANAGER_IP_OR_HOSTNAME> [AGENT_NAME]" >&2
+    exit 1
+fi
+
 if [[ $EUID -ne 0 ]]; then
-    echo "[!] This script must be run as root (or via sudo)."
+    echo "[!] This script must be run as root (or via sudo)." >&2
     exit 1
 fi
 
-MANAGER_HOST="${1:-}"
-if [[ -z "${MANAGER_HOST}" ]]; then
-    echo "Usage: $0 <MANAGER_IP_OR_HOSTNAME> [AGENT_NAME]"
-    exit 1
-fi
-
+MANAGER_HOST="$1"
 AGENT_NAME="${2:-$(hostname -s)}"
 AGENT_GROUP="linux-endpoints"
 

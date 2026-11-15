@@ -3,15 +3,22 @@
 
 [CmdletBinding()]
 param (
-    [Parameter(Mandatory = $true)]
+    [Parameter(Position = 0, Mandatory = $false, HelpMessage = "Wazuh Manager IP address or hostname.")]
     [string]$ManagerHost,
 
-    [Parameter(Mandatory = $false)]
+    [Parameter(Position = 1, Mandatory = $false)]
     [string]$AgentName = $env:COMPUTERNAME,
 
-    [Parameter(Mandatory = $false)]
+    [Parameter(Position = 2, Mandatory = $false)]
     [string]$AgentGroup = "windows-endpoints"
 )
+
+if ([string]::IsNullOrWhiteSpace($ManagerHost) -or $ManagerHost -eq "-h" -or $ManagerHost -eq "--help" -or $ManagerHost -eq "/?") {
+    Write-Host "Error: Missing required argument: ManagerHost (Manager IP or hostname)." -ForegroundColor Red
+    Write-Host "Usage: .\install-agent-windows.ps1 -ManagerHost <MANAGER_IP_OR_HOSTNAME> [-AgentName <AGENT_NAME>] [-AgentGroup <AGENT_GROUP>]"
+    Write-Host "   or: .\install-agent-windows.ps1 <MANAGER_IP_OR_HOSTNAME> [<AGENT_NAME>] [<AGENT_GROUP>]"
+    exit 1
+}
 
 # Elevate check
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
