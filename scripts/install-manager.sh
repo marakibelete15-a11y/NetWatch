@@ -84,7 +84,13 @@ if [[ -x /var/ossec/bin/wazuh-makelists ]]; then
     /var/ossec/bin/wazuh-makelists || true
 fi
 
-# 7. Deploy Systemd Services and Timers
+# 7. Merge NetWatch Configuration Snippet into ossec.conf
+if [[ -f /var/ossec/etc/ossec.conf && -x "${NETWATCH_ROOT}/scripts/merge-ossec-conf.sh" ]]; then
+    echo "[*] Merging NetWatch configuration snippet into /var/ossec/etc/ossec.conf..."
+    "${NETWATCH_ROOT}/scripts/merge-ossec-conf.sh" /var/ossec/etc/ossec.conf "${NETWATCH_ROOT}/manager/ossec.conf.example" || true
+fi
+
+# 8. Deploy Systemd Services and Timers
 echo "[*] Installing NetWatch CTI and Watchlist systemd services..."
 cp -f "${NETWATCH_ROOT}/systemd/"*.service /etc/systemd/system/
 cp -f "${NETWATCH_ROOT}/systemd/"*.timer /etc/systemd/system/
@@ -92,6 +98,12 @@ cp -f "${NETWATCH_ROOT}/systemd/"*.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now cti.timer
 systemctl enable --now watchlist.timer
+
+# 9. Restart Wazuh Manager
+if systemctl is-active --quiet wazuh-manager; then
+    echo "[*] Restarting Wazuh Manager service to apply rules and lists..."
+    systemctl restart wazuh-manager || true
+fi
 
 echo "[+] NetWatch Manager setup complete. Check dashboard credentials in wazuh-install-files.tar."
 echo "[!] IMPORTANT (SR-2): Remember to change all default administrator credentials before production use."
