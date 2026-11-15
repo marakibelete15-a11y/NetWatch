@@ -11,7 +11,7 @@ graph TD
         UbuEndpoint["Ubuntu Endpoint VM<br/>(Wazuh Agent + Auditd)<br/>192.168.1.50"]
     end
 
-    subgraph Core_Manager ["NetWatch Core Manager VM (192.168.1.10)"]
+    subgraph Core_Manager ["NetWatch Core Manager VM (Fedora Linux, 192.168.1.10)"]
         WazuhMgr["Wazuh Manager 4.x<br/>(Decoders & Rules)"]
         WazuhIdx["Wazuh Indexer<br/>(Alert Storage)"]
         WazuhDash["Wazuh Dashboard<br/>(Visualizations & Heatmap)"]

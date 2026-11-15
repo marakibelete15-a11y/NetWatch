@@ -15,7 +15,7 @@ Windows / Ubuntu agents → Wazuh manager → alerts → watchlist service
 
 ## Prerequisites
 
-- Linux host for the Wazuh manager and Linux services; Windows and Ubuntu lab endpoints for their respective agent examples.
+- Fedora Linux host for the Wazuh manager and Linux services; Windows and Ubuntu lab endpoints for their respective agent examples.
 - A compatible Wazuh manager and agents installed and configured separately.
 - Python 3 and pip for CTI/watchlist utilities; install dependencies from `requirements.txt`.
 - Bash on Linux and PowerShell on Windows for the corresponding scripts.

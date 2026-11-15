@@ -7,7 +7,7 @@ This guide details how to install and configure NetWatch across the Manager and 
 
 ## 1. Prerequisites
 
-- **Manager Node**: Ubuntu Server 22.04 or 24.04 LTS (minimum 4 GB RAM, 2 vCPUs).
+- **Manager Node**: Fedora Linux (minimum 4 GB RAM, 2 vCPUs).
 - **Linux Endpoint Node**: Ubuntu Desktop/Server 22.04/24.04.
 - **Windows Endpoint Node**: Windows 10/11 or Windows Server 2019/2022.
 - **Testing Node**: Kali Linux with Hydra and Nmap installed.
