@@ -1,5 +1,6 @@
 <!-- Purpose: Wazuh manager configuration snippet for NetWatch rules, CDB lists, and Active Response. Runs on: Fedora Linux Wazuh manager. -->
 <!-- BEGIN NETWATCH CONFIG -->
+<ossec_config>
   <!-- 1. Ruleset Configuration: Register NetWatch CDB Lists (FR-2.5, FR-2.11) -->
   <ruleset>
     <list>etc/lists/blacklisted-ips</list>
@@ -70,4 +71,5 @@
     <location>local</location>
     <rules_id>100121</rules_id>
   </active-response>
+</ossec_config>
 <!-- END NETWATCH CONFIG -->

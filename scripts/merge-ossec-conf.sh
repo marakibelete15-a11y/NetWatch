@@ -10,7 +10,7 @@ SNIPPET_FILE="${2:-${SCRIPT_DIR}/../manager/ossec.conf.example}"
 
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
     echo "Usage: $0 [TARGET_OSSEC_CONF] [SNIPPET_FILE]"
-    echo "Merges the NetWatch configuration snippet into Wazuh manager ossec.conf before </ossec_config>."
+    echo "Appends or updates the NetWatch configuration snippet as an <ossec_config> block in ossec.conf."
     exit 0
 fi
 
@@ -37,13 +37,12 @@ echo "[*] Creating backup: ${BACKUP_FILE}"
 cp -p "${TARGET_CONF}" "${BACKUP_FILE}"
 
 # Merge snippet using Python for safe XML/string manipulation
-python3 - << 'PY_MERGE' "$TARGET_CONF" "$SNIPPET_FILE" "$BACKUP_FILE"
+python3 - << 'PY_MERGE' "$TARGET_CONF" "$SNIPPET_FILE"
 import sys
 import re
 
 target_path = sys.argv[1]
 snippet_path = sys.argv[2]
-backup_path = sys.argv[3]
 
 with open(target_path, "r", encoding="utf-8") as tf:
     target_text = tf.read()
@@ -57,17 +56,21 @@ marker_end = "<!-- END NETWATCH CONFIG -->"
 if marker_start in snippet_raw and marker_end in snippet_raw:
     start_idx = snippet_raw.find(marker_start)
     end_idx = snippet_raw.find(marker_end) + len(marker_end)
-    snippet_content = snippet_raw[start_idx:end_idx].strip()
+    raw_block = snippet_raw[start_idx:end_idx].strip()
+    inner = raw_block[len(marker_start):-len(marker_end)].strip()
+    if not inner.startswith("<ossec_config>"):
+        inner = f"<ossec_config>\n{inner}\n</ossec_config>"
+    snippet_content = f"{marker_start}\n{inner}\n{marker_end}"
 else:
     lines = [
         line for line in snippet_raw.splitlines()
         if not line.strip().startswith("<!-- Purpose:")
         and not line.strip().startswith("<?xml")
-        and not line.strip().startswith("<ossec_config>")
-        and not line.strip().startswith("</ossec_config>")
     ]
-    cleaned = "\n".join(lines).strip()
-    snippet_content = f"{marker_start}\n{cleaned}\n{marker_end}"
+    inner = "\n".join(lines).strip()
+    if not inner.startswith("<ossec_config>"):
+        inner = f"<ossec_config>\n{inner}\n</ossec_config>"
+    snippet_content = f"{marker_start}\n{inner}\n{marker_end}"
 
 pattern = re.compile(r"<!-- BEGIN NETWATCH CONFIG -->.*?<!-- END NETWATCH CONFIG -->", re.DOTALL)
 
@@ -75,39 +78,39 @@ if pattern.search(target_text):
     print("[*] Existing NetWatch configuration block detected. Updating in place...")
     new_conf = pattern.sub(snippet_content, target_text, count=1)
 else:
-    print("[*] Inserting NetWatch configuration snippet before </ossec_config>...")
-    closing_tag = "</ossec_config>"
-    idx = target_text.rfind(closing_tag)
-    if idx == -1:
-        print(f"Error: Could not find closing '{closing_tag}' in {target_path}", file=sys.stderr)
-        sys.exit(1)
-    new_conf = target_text[:idx] + "  " + snippet_content + "\n" + target_text[idx:]
+    print("[*] Appending NetWatch configuration block to the end of the file...")
+    new_conf = target_text.rstrip() + "\n\n" + snippet_content + "\n"
 
 with open(target_path, "w", encoding="utf-8") as tf:
     tf.write(new_conf)
 
 PY_MERGE
 
-# Validate XML syntax
+# Validate XML syntax (handling multi-root ossec.conf via temporary root)
 echo "[*] Validating XML configuration syntax..."
 VALID=true
 
 if command -v xmllint &>/dev/null; then
-    if ! xmllint --noout "${TARGET_CONF}" 2>&1; then
+    if ! (echo "<root>"; cat "${TARGET_CONF}"; echo "</root>") | xmllint --noout - 2>&1; then
         echo "Error: xmllint validation failed on ${TARGET_CONF}." >&2
         VALID=false
     fi
 else
-    if ! python3 -c "import xml.etree.ElementTree as ET; ET.parse('${TARGET_CONF}')" 2>&1; then
+    if ! python3 -c "import xml.etree.ElementTree as ET, sys; ET.fromstring('<root>\n' + open(sys.argv[1], encoding='utf-8').read() + '\n</root>')" "${TARGET_CONF}" 2>&1; then
         echo "Error: Python XML validation failed on ${TARGET_CONF}." >&2
         VALID=false
     fi
 fi
 
-if [[ -x /var/ossec/bin/wazuh-control && "${TARGET_CONF}" == "/var/ossec/etc/ossec.conf" ]]; then
-    echo "[*] Running Wazuh control configtest..."
-    if ! /var/ossec/bin/wazuh-control configtest 2>&1; then
-        echo "Error: wazuh-control configtest failed." >&2
+if [[ -x /var/ossec/bin/wazuh-analysisd ]]; then
+    echo "[*] Running Wazuh analysisd configuration test (/var/ossec/bin/wazuh-analysisd -t)..."
+    set +e
+    ANALYSISD_OUTPUT=$(/var/ossec/bin/wazuh-analysisd -t 2>&1)
+    ANALYSISD_RC=$?
+    set -e
+    echo "${ANALYSISD_OUTPUT}"
+    if [[ ${ANALYSISD_RC} -ne 0 ]] || echo "${ANALYSISD_OUTPUT}" | grep -E -q "ERROR:|CRITICAL:"; then
+        echo "Error: wazuh-analysisd reported configuration errors." >&2
         VALID=false
     fi
 fi
