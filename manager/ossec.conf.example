@@ -1,19 +1,7 @@
-<!-- Purpose: Example Wazuh manager configuration fragment registering NetWatch rules, lists, and Active Response commands. Runs on: Linux Wazuh manager. -->
-<ossec_config>
-
+<!-- Purpose: Wazuh manager configuration snippet for NetWatch rules, CDB lists, and Active Response. Runs on: Fedora Linux Wazuh manager. -->
+<!-- BEGIN NETWATCH CONFIG -->
   <!-- 1. Ruleset Configuration: Register NetWatch CDB Lists (FR-2.5, FR-2.11) -->
   <ruleset>
-    <!-- Standard ruleset declarations -->
-    <decoder_dir>ruleset/decoders</decoder_dir>
-    <rule_dir>ruleset/rules</rule_dir>
-    <rule_exclude>0215-policy_rules.xml</rule_exclude>
-    <list>etc/lists/audit-keys</list>
-
-    <!-- Custom NetWatch Decoders and Rules -->
-    <decoder_dir>etc/decoders</decoder_dir>
-    <rule_dir>etc/rules</rule_dir>
-
-    <!-- NetWatch Constant Database (CDB) Lists -->
     <list>etc/lists/blacklisted-ips</list>
     <list>etc/lists/watchlist-ips</list>
   </ruleset>
@@ -82,21 +70,4 @@
     <location>local</location>
     <rules_id>100121</rules_id>
   </active-response>
-
-  <!-- 4. Manager Telemetry Log Inputs (FR-1.3) -->
-  <localfile>
-    <log_format>syslog</log_format>
-    <location>/var/log/auth.log</location>
-  </localfile>
-
-  <localfile>
-    <log_format>syslog</log_format>
-    <location>/var/log/kern.log</location>
-  </localfile>
-
-  <localfile>
-    <log_format>syslog</log_format>
-    <location>/var/log/ufw.log</location>
-  </localfile>
-
-</ossec_config>
+<!-- END NETWATCH CONFIG -->
