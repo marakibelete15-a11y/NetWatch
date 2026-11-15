@@ -1,4 +1,4 @@
-# Purpose: Minimal Python dependencies for CTI and watchlist utilities and their unit tests. Runs on: Linux manager/development machines running Python 3.
-requests
-PyYAML
-pytest
+# Purpose: Minimal Python dependencies for CTI and watchlist utilities and their unit tests. Runs on: Fedora Linux manager and development workstations running Python 3.
+requests>=2.28.0
+PyYAML>=6.0
+pytest>=7.0.0
