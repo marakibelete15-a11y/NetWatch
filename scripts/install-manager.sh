@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Purpose: Installation script for Wazuh Manager and NetWatch extensions. Runs on: Supported Linux manager host with administrator approval.
-# NetWatch Core Manager Setup (FR-1.1, FR-7.2, SR-2, SR-7)
+# Purpose: Installation script for Wazuh Manager and NetWatch extensions on Fedora. Runs on: Fedora Linux manager host with administrator approval.
+# NetWatch Core Manager Setup for Fedora (FR-1.1, FR-7.2, SR-2, SR-7)
 
 set -euo pipefail
 
@@ -9,28 +9,45 @@ if [[ $EUID -ne 0 ]]; then
     exit 1
 fi
 
-echo "=== NetWatch Manager Installation ==="
+echo "=== NetWatch Manager Installation (Fedora) ==="
 
-# 1. Update package lists and install dependencies
-echo "[*] Installing prerequisite packages..."
-apt-get update -y
-apt-get install -y curl apt-transport-https gnupg2 lsb-release python3 python3-pip python3-yaml python3-requests iptables
+# Note on SELinux:
+# Fedora enforces SELinux by default. If Wazuh manager or custom python services encounter
+# access denials during lab testing, inspect logs with 'ausearch -m avc -ts recent'
+# or temporarily set SELinux to permissive mode for lab validation ('setenforce 0' and edit /etc/selinux/config).
 
-# 2. Official Wazuh Quickstart / Assistant Installation
-# Wraps the official Wazuh installation script without custom reimplementation
+# 1. Update system and install dependencies using dnf
+echo "[*] Installing prerequisite packages via dnf..."
+dnf install -y curl tar python3 python3-pip python3-pyyaml python3-requests firewalld libxml2
+
+# 2. Configure firewalld ports (1514, 1515, 55000, 443)
+echo "[*] Configuring firewalld rules for Wazuh Manager ports..."
+systemctl enable --now firewalld || true
+if systemctl is-active --quiet firewalld; then
+    firewall-cmd --permanent --add-port=1514/tcp   # Agent event traffic
+    firewall-cmd --permanent --add-port=1515/tcp   # Agent enrollment
+    firewall-cmd --permanent --add-port=55000/tcp  # Wazuh REST API
+    firewall-cmd --permanent --add-port=443/tcp    # Wazuh Dashboard (HTTPS)
+    firewall-cmd --reload
+    echo "[+] Firewalld ports 1514, 1515, 55000, 443 opened successfully."
+else
+    echo "[!] firewalld is not active; make sure to open ports 1514, 1515, 55000, and 443 manually."
+fi
+
+# 3. Official Wazuh Quickstart Installation with -i (ignore OS check) for Fedora
 WAZUH_VERSION="4.8"
 if ! systemctl is-active --quiet wazuh-manager; then
     echo "[*] Downloading official Wazuh installation assistant..."
     curl -sO https://packages.wazuh.com/${WAZUH_VERSION}/wazuh-install.sh
     chmod +x wazuh-install.sh
-    echo "[*] Executing official Wazuh quickstart installer..."
-    bash ./wazuh-install.sh -a
+    echo "[*] Executing official Wazuh installer with -a (all-in-one) and -i (ignore OS check for Fedora)..."
+    bash ./wazuh-install.sh -a -i
     echo "[+] Wazuh manager installation completed."
 else
     echo "[+] Wazuh manager is already installed and active."
 fi
 
-# 3. Create NetWatch Data and Log Directories
+# 4. Create NetWatch Data and Log Directories
 echo "[*] Creating NetWatch operational directories..."
 mkdir -p /var/ossec/etc/lists
 mkdir -p /var/lib/netwatch
@@ -42,32 +59,32 @@ chown -R wazuh:wazuh /var/ossec/etc/lists 2>/dev/null || true
 chmod 750 /var/lib/netwatch
 chmod 750 /var/log/netwatch
 
-# 4. Deploy NetWatch Decoders and Rules
+# 5. Deploy NetWatch Decoders and Rules
 NETWATCH_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 echo "[*] Deploying NetWatch decoders and rules from ${NETWATCH_ROOT}..."
 
 if [[ -f "${NETWATCH_ROOT}/manager/decoders/local_decoder.xml" ]]; then
     cp -f "${NETWATCH_ROOT}/manager/decoders/local_decoder.xml" /var/ossec/etc/decoders/local_decoder.xml
-    chown wazuh:wazuh /var/ossec/etc/decoders/local_decoder.xml
+    chown wazuh:wazuh /var/ossec/etc/decoders/local_decoder.xml 2>/dev/null || true
 fi
 
 if [[ -f "${NETWATCH_ROOT}/manager/rules/local_rules.xml" ]]; then
     cp -f "${NETWATCH_ROOT}/manager/rules/local_rules.xml" /var/ossec/etc/rules/local_rules.xml
-    chown wazuh:wazuh /var/ossec/etc/rules/local_rules.xml
+    chown wazuh:wazuh /var/ossec/etc/rules/local_rules.xml 2>/dev/null || true
 fi
 
-# 5. Initialize CDB Lists
+# 6. Initialize CDB Lists
 touch /var/ossec/etc/lists/blacklisted-ips
 touch /var/ossec/etc/lists/watchlist-ips
 touch /var/ossec/etc/lists/allowlist
-chown wazuh:wazuh /var/ossec/etc/lists/*
+chown wazuh:wazuh /var/ossec/etc/lists/* 2>/dev/null || true
 
 if [[ -x /var/ossec/bin/wazuh-makelists ]]; then
     echo "[*] Compiling initial Wazuh CDB lists..."
     /var/ossec/bin/wazuh-makelists || true
 fi
 
-# 6. Deploy Systemd Services and Timers
+# 7. Deploy Systemd Services and Timers
 echo "[*] Installing NetWatch CTI and Watchlist systemd services..."
 cp -f "${NETWATCH_ROOT}/systemd/"*.service /etc/systemd/system/
 cp -f "${NETWATCH_ROOT}/systemd/"*.timer /etc/systemd/system/
