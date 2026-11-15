@@ -1,26 +1,30 @@
 <!-- Purpose: Custom Wazuh decoders for NetWatch firewall connection drops and security telemetry. Runs on: Linux Wazuh manager. -->
 <!-- NetWatch Firewall and Telemetry Decoders (FR-3.1) -->
 
-<!-- Decoder for Linux iptables / kernel NetWatch drop logs -->
+<!-- Decoder for Linux iptables / kernel / UFW / nftables NetWatch drop logs -->
 <decoder name="netwatch-firewall">
-  <prematch>^\[NETWATCH-DROP\]|^kernel: \[NETWATCH-DROP\]|^\[UFW BLOCK\]|^netwatch-nft:</prematch>
+  <prematch type="pcre2">^(?:kernel:\s+)?\[NETWATCH-DROP\]|^\[UFW BLOCK\]|^netwatch-nft:</prematch>
 </decoder>
 
 <decoder name="netwatch-firewall-fields">
   <parent>netwatch-firewall</parent>
-  <regex offset="after_parent">SRC=(\S+)\s+DST=(\S+)</regex>
+  <regex type="pcre2" offset="after_parent">SRC=(\S+)\s+DST=(\S+)</regex>
   <order>srcip, dstip</order>
 </decoder>
 
 <decoder name="netwatch-firewall-ports">
   <parent>netwatch-firewall</parent>
-  <regex offset="after_parent">PROTO=(\S+)\s+SPT=(\d+)\s+DPT=(\d+)</regex>
+  <regex type="pcre2" offset="after_parent">PROTO=(\S+)\s+SPT=(\d+)\s+DPT=(\d+)</regex>
   <order>protocol, srcport, dstport</order>
 </decoder>
 
 <!-- Decoder for Windows Defender Firewall pfirewall.log text format -->
+<decoder name="netwatch-firewall">
+  <prematch type="pcre2">^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\s+DROP\s+</prematch>
+</decoder>
+
 <decoder name="netwatch-win-firewall">
-  <prematch>^\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d DROP </prematch>
-  <regex>^\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d DROP (\S+) (\S+) (\S+) (\d+) (\d+)</regex>
+  <parent>netwatch-firewall</parent>
+  <regex type="pcre2" offset="after_parent">^(\S+)\s+(\S+)\s+(\S+)\s+(\d+)\s+(\d+)</regex>
   <order>protocol, srcip, dstip, srcport, dstport</order>
 </decoder>

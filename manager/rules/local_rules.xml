@@ -47,7 +47,7 @@
 
   <!-- Rule 100120: Firewall drop / refused connection base rule -->
   <rule id="100120" level="3">
-    <decoded_as>netwatch-firewall,netwatch-win-firewall</decoded_as>
+    <decoded_as>netwatch-firewall</decoded_as>
     <description>NetWatch: Inbound packet dropped or refused by host firewall from $(srcip)</description>
     <mitre>
       <id>T1046</id>
