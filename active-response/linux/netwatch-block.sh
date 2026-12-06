@@ -4,11 +4,36 @@
 
 set -o pipefail
 
-LOG_FILE="/var/ossec/logs/active-responses.log"
-STATE_FILE="/var/lib/netwatch/blocked-ips.json"
-ALLOWLIST_FILE="/var/ossec/etc/lists/allowlist"
-FALLBACK_ALLOWLIST="/etc/netwatch/allowlist"
-LOCAL_ALLOWLIST="$(dirname "$0")/allowlist"
+if [[ "$(uname -s 2>/dev/null)" != "Linux" ]]; then
+    echo "Refusing: Linux Active Response script invoked on non-Linux host" >&2
+    exit 1
+fi
+
+LOG_FILE="${NETWATCH_LOG_FILE:-/var/ossec/logs/active-responses.log}"
+STATE_FILE="${NETWATCH_STATE_FILE:-/var/lib/netwatch/blocked-ips.json}"
+ALLOWLIST_FILE="${NETWATCH_ALLOWLIST_FILE:-/var/ossec/etc/lists/allowlist}"
+FALLBACK_ALLOWLIST="${NETWATCH_FALLBACK_ALLOWLIST:-/etc/netwatch/allowlist}"
+LOCAL_ALLOWLIST="${NETWATCH_LOCAL_ALLOWLIST:-$(dirname "$0")/allowlist}"
+
+# Centrailized built-in manager protection.  The administrator may change this
+# in /etc/netwatch/netwatch.conf or by setting NETWATCH_MANAGER_IP.
+MANAGER_IP="${NETWATCH_MANAGER_IP:-}"
+if [[ -z "${MANAGER_IP}" && -f /etc/netwatch/netwatch.conf ]]; then
+    # shellcheck disable=SC1091
+    source /etc/netwatch/netwatch.conf
+fi
+MANAGER_IP="${NETWATCH_MANAGER_IP:-${MANAGER_IP:-10.54.175.191}}"
+
+FIREWALL_BACKEND="${NETWATCH_FIREWALL_BACKEND:-}"
+if [[ -z "${FIREWALL_BACKEND}" ]]; then
+    if command -v nft >/dev/null 2>&1 && nft list tables >/dev/null 2>&1; then
+        FIREWALL_BACKEND="nft"
+    elif command -v iptables >/dev/null 2>&1; then
+        FIREWALL_BACKEND="iptables"
+    else
+        FIREWALL_BACKEND="none"
+    fi
+fi
 
 # Ensure directories exist
 mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || true
@@ -31,30 +56,29 @@ log_message() {
 
 validate_ip_syntax() {
     local candidate="$1"
-    # Reject empty or whitespace
-    if [[ -z "${candidate}" ]]; then
-        return 1
-    fi
-    # Strict IPv4 / IPv6 character validation (prevent shell injection SR-9)
-    if [[ ! "${candidate}" =~ ^[0-9a-fA-F.:]+$ ]]; then
-        return 1
-    fi
-    # If python3 is available, verify via ipaddress module
+    [[ -n "${candidate}" ]] || return 1
+    [[ "${candidate}" =~ ^[0-9A-Fa-f.:/]+$ ]] || return 1
     if command -v python3 >/dev/null 2>&1; then
-        python3 -c "import ipaddress, sys; ipaddress.ip_address(sys.argv[1])" "${candidate}" 2>/dev/null
+        python3 -c 'import ipaddress, sys
+candidate=sys.argv[1]
+try:
+    ipaddress.ip_network(candidate, strict=False)
+except ValueError:
+    sys.exit(1)
+' "${candidate}" 2>/dev/null
         return $?
     fi
-    # Fallback IPv4 regex
-    if [[ "${candidate}" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
-        return 0
-    fi
-    return 1
+    [[ "${candidate}" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}(/([0-9]|[12][0-9]|3[0-2]))?$ ]]
 }
 
 is_allowlisted() {
     local ip="$1"
-    # Never block loopback
-    if [[ "${ip}" == "127.0.0.1" || "${ip}" == "::1" ]]; then
+
+    if [[ "${ip}" == "127.0.0.1" || "${ip}" == "::1" || "${ip}" == "0.0.0.0" || "${ip}" == "::" ]]; then
+        return 0
+    fi
+
+    if [[ -n "${MANAGER_IP}" && "${ip}" == "${MANAGER_IP}" ]]; then
         return 0
     fi
 
@@ -110,16 +134,31 @@ sys.exit(1)
     return 1
 }
 
+ensure_firewall_backend() {
+    [[ "${FIREWALL_BACKEND}" != "none" ]]
+}
+
+ensure_nft_chain() {
+    nft list table inet netwatch >/dev/null 2>&1 || nft add table inet netwatch || return 1
+    nft list chain inet netwatch input >/dev/null 2>&1 || nft add chain inet netwatch input "{ type filter hook input priority 0; policy accept; }" || return 1
+    nft list chain inet netwatch output >/dev/null 2>&1 || nft add chain inet netwatch output "{ type filter hook output priority 0; policy accept; }" || return 1
+}
+
 ensure_iptables_chains() {
-    iptables -N NETWATCH-BLOCK 2>/dev/null || true
-    iptables -C INPUT -j NETWATCH-BLOCK 2>/dev/null || iptables -I INPUT 1 -j NETWATCH-BLOCK
-    iptables -C OUTPUT -j NETWATCH-BLOCK 2>/dev/null || iptables -I OUTPUT 1 -j NETWATCH-BLOCK
+    iptables -N NETWATCH-BLOCK 2>/dev/null || iptables -L NETWATCH-BLOCK >/dev/null 2>&1 || return 1
+    iptables -C INPUT -j NETWATCH-BLOCK 2>/dev/null || iptables -I INPUT 1 -j NETWATCH-BLOCK || return 1
+    iptables -C OUTPUT -j NETWATCH-BLOCK 2>/dev/null || iptables -I OUTPUT 1 -j NETWATCH-BLOCK || return 1
 }
 
 block_ip() {
     local ip="$1"
-    local btype="$2"  # permanent or timed
+    local btype="$2"
     local rule="$3"
+
+    if [[ "${btype}" != "permanent" && "${btype}" != "timed" ]]; then
+        log_message "add" "${ip}" "${btype}" "${rule}" "REJECTED_BLOCK_TYPE"
+        return 1
+    fi
 
     if ! validate_ip_syntax "${ip}"; then
         log_message "add" "${ip}" "${btype}" "${rule}" "REJECTED_INVALID_SYNTAX"
@@ -131,41 +170,73 @@ block_ip() {
         return 0
     fi
 
-    ensure_iptables_chains
-
-    # Inbound block
-    iptables -C NETWATCH-BLOCK -s "${ip}" -j DROP 2>/dev/null || iptables -I NETWATCH-BLOCK 1 -s "${ip}" -j DROP
-
-    # Outbound block for permanent blocks (Contract & FR-4.2)
-    if [[ "${btype}" == "permanent" ]]; then
-        iptables -C NETWATCH-BLOCK -d "${ip}" -j DROP 2>/dev/null || iptables -I NETWATCH-BLOCK 1 -d "${ip}" -j DROP
+    if ! ensure_firewall_backend; then
+        log_message "add" "${ip}" "${btype}" "${rule}" "FAILED_NO_FIREWALL_BACKEND"
+        return 1
     fi
 
-    # Update state file
-    if command -v python3 >/dev/null 2>&1; then
-        python3 -c '
-import json, sys, os
+    if [[ "${FIREWALL_BACKEND}" == "nft" ]]; then
+        ensure_nft_chain || { log_message "add" "${ip}" "${btype}" "${rule}" "FAILED_FIREWALL_SETUP"; return 1; }
+        if nft list chain inet netwatch input 2>/dev/null | grep -Fq "${ip}"; then
+            :
+        elif [[ "${ip}" == *:* ]]; then
+            nft add rule inet netwatch input ip6 saddr "${ip}" drop 2>/dev/null || { log_message "add" "${ip}" "${btype}" "${rule}" "FAILED_FIREWALL_RULE"; return 1; }
+        else
+            nft add rule inet netwatch input ip saddr "${ip}" drop 2>/dev/null || { log_message "add" "${ip}" "${btype}" "${rule}" "FAILED_FIREWALL_RULE"; return 1; }
+        fi
+        if [[ "${btype}" == "permanent" ]]; then
+            if nft list chain inet netwatch output 2>/dev/null | grep -Fq "${ip}"; then
+                :
+            elif [[ "${ip}" == *:* ]]; then
+                nft add rule inet netwatch output ip6 daddr "${ip}" drop 2>/dev/null || { log_message "add" "${ip}" "${btype}" "${rule}" "FAILED_FIREWALL_RULE"; return 1; }
+            else
+                nft add rule inet netwatch output ip daddr "${ip}" drop 2>/dev/null || { log_message "add" "${ip}" "${btype}" "${rule}" "FAILED_FIREWALL_RULE"; return 1; }
+            fi
+        fi
+    else
+        ensure_iptables_chains || { log_message "add" "${ip}" "${btype}" "${rule}" "FAILED_FIREWALL_SETUP"; return 1; }
+        iptables -C NETWATCH-BLOCK -s "${ip}" -j DROP 2>/dev/null || iptables -I NETWATCH-BLOCK 1 -s "${ip}" -j DROP || { log_message "add" "${ip}" "${btype}" "${rule}" "FAILED_FIREWALL_RULE"; return 1; }
+        if [[ "${btype}" == "permanent" ]]; then
+            iptables -C NETWATCH-BLOCK -d "${ip}" -j DROP 2>/dev/null || iptables -I NETWATCH-BLOCK 1 -d "${ip}" -j DROP || { log_message "add" "${ip}" "${btype}" "${rule}" "FAILED_FIREWALL_RULE"; return 1; }
+        fi
+    fi
+
+    if ! command -v python3 >/dev/null 2>&1; then
+        log_message "add" "${ip}" "${btype}" "${rule}" "FAILED_STATE_PYTHON_UNAVAILABLE"
+        return 1
+    fi
+
+    python3 -c '
+import datetime, json, os, sys
 state_file = sys.argv[1]
 ip = sys.argv[2]
 btype = sys.argv[3]
 rule = sys.argv[4]
 ts = sys.argv[5]
-
 state = {}
 if os.path.isfile(state_file):
     try:
-        with open(state_file, "r") as f:
+        with open(state_file, "r", encoding="utf-8") as f:
             state = json.load(f)
-    except Exception:
-        state = {}
-
-state[ip] = {"ip": ip, "block_type": btype, "rule_id": rule, "timestamp": ts, "status": "blocked"}
+        if not isinstance(state, dict):
+            raise SystemExit(2)
+    except (json.JSONDecodeError, OSError):
+        raise SystemExit(2)
+expires_at = None
+if btype == "timed":
+    expires_at = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=3)).isoformat(timespec="seconds").replace("+00:00", "Z")
+state[ip] = {"ip": ip, "block_type": btype, "rule_id": rule, "timestamp": ts, "expires_at": expires_at, "status": "blocked"}
 os.makedirs(os.path.dirname(os.path.abspath(state_file)), exist_ok=True)
 tmp_path = f"{state_file}.tmp"
-with open(tmp_path, "w") as f:
+with open(tmp_path, "w", encoding="utf-8") as f:
     json.dump(state, f, indent=2)
+    f.flush()
+    os.fsync(f.fileno())
 os.replace(tmp_path, state_file)
-' "${STATE_FILE}" "${ip}" "${btype}" "${rule}" "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" 2>/dev/null || true
+' "${STATE_FILE}" "${ip}" "${btype}" "${rule}" "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" 2>/dev/null
+    if [[ $? -ne 0 ]]; then
+        log_message "add" "${ip}" "${btype}" "${rule}" "FAILED_STATE_UPDATE"
+        return 1
     fi
 
     log_message "add" "${ip}" "${btype}" "${rule}" "SUCCESS"
@@ -177,34 +248,57 @@ unblock_ip() {
     local rule="${2:-manual}"
 
     if ! validate_ip_syntax "${ip}"; then
+        log_message "delete" "${ip}" "unblock" "${rule}" "REJECTED_INVALID_SYNTAX"
         return 1
     fi
 
-    ensure_iptables_chains
+    if [[ "${FIREWALL_BACKEND}" == "nft" ]]; then
+        ensure_nft_chain >/dev/null 2>&1 || { log_message "delete" "${ip}" "unblock" "${rule}" "FAILED_FIREWALL_SETUP"; return 1; }
+        for chain in input output; do
+            if nft list chain inet netwatch "${chain}" >/dev/null 2>&1; then
+                mapfile -t handles < <(nft -a list chain inet netwatch "${chain}" 2>/dev/null | awk -v ip="${ip}" '$0 ~ ip {for (i=1;i<=NF;i++) if ($i == "handle") print $(i+1)}')
+                for handle in "${handles[@]}"; do
+                    nft delete rule inet netwatch "${chain}" handle "${handle}" 2>/dev/null || { log_message "delete" "${ip}" "unblock" "${rule}" "FAILED_FIREWALL_RULE"; return 1; }
+                done
+            fi
+        done
+    else
+        ensure_iptables_chains >/dev/null 2>&1 || { log_message "delete" "${ip}" "unblock" "${rule}" "FAILED_FIREWALL_SETUP"; return 1; }
+        iptables -D NETWATCH-BLOCK -s "${ip}" -j DROP 2>/dev/null || iptables -C NETWATCH-BLOCK -s "${ip}" -j DROP 2>/dev/null
+        iptables -D NETWATCH-BLOCK -d "${ip}" -j DROP 2>/dev/null || iptables -C NETWATCH-BLOCK -d "${ip}" -j DROP 2>/dev/null
+    fi
 
-    # Remove rules from chain
-    iptables -D NETWATCH-BLOCK -s "${ip}" -j DROP 2>/dev/null || true
-    iptables -D NETWATCH-BLOCK -d "${ip}" -j DROP 2>/dev/null || true
+    if ! command -v python3 >/dev/null 2>&1; then
+        log_message "delete" "${ip}" "unblock" "${rule}" "FAILED_STATE_PYTHON_UNAVAILABLE"
+        return 1
+    fi
 
-    # Update state file
-    if command -v python3 >/dev/null 2>&1; then
-        python3 -c '
-import json, sys, os
+    python3 -c '
+import json, os, sys
 state_file = sys.argv[1]
 ip = sys.argv[2]
-if os.path.isfile(state_file):
-    try:
-        with open(state_file, "r") as f:
-            state = json.load(f)
-        if ip in state:
-            del state[ip]
-            tmp_path = f"{state_file}.tmp"
-            with open(tmp_path, "w") as f:
-                json.dump(state, f, indent=2)
-            os.replace(tmp_path, state_file)
-    except Exception:
-        pass
-' "${STATE_FILE}" "${ip}" 2>/dev/null || true
+if not os.path.isfile(state_file):
+    raise SystemExit(0)
+try:
+    with open(state_file, "r", encoding="utf-8") as f:
+        state = json.load(f)
+    if not isinstance(state, dict):
+        raise SystemExit(2)
+except (json.JSONDecodeError, OSError):
+    raise SystemExit(2)
+if ip in state:
+    del state[ip]
+    tmp_path = f"{state_file}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, state_file)
+' "${STATE_FILE}" "${ip}" 2>/dev/null
+    state_rc=$?
+    if [[ ${state_rc} -ne 0 ]]; then
+        log_message "delete" "${ip}" "unblock" "${rule}" "FAILED_STATE_UPDATE"
+        return 1
     fi
 
     log_message "delete" "${ip}" "unblock" "${rule}" "SUCCESS"
@@ -242,9 +336,12 @@ case "$1" in
             echo "Usage: $0 unblock <IP>"
             exit 1
         fi
-        unblock_ip "$2" "manual_cli"
-        echo "Successfully unblocked $2"
-        exit 0
+        if unblock_ip "$2" "manual_cli"; then
+            echo "Successfully unblocked $2"
+            exit 0
+        fi
+        echo "Failed to unblock $2" >&2
+        exit 1
         ;;
     test-safe)
         if [[ -z "$2" ]]; then
@@ -253,9 +350,17 @@ case "$1" in
         fi
         TARGET_IP="$2"
         echo "Initiating 2-minute safe-test block on ${TARGET_IP}..."
-        block_ip "${TARGET_IP}" "timed" "test-safe"
-        # Schedule removal in 120 seconds in the background
-        ( sleep 120 && unblock_ip "${TARGET_IP}" "test-safe-timeout" ) >/dev/null 2>&1 &
+        if ! block_ip "${TARGET_IP}" "timed" "test-safe"; then
+            echo "Failed to create safe-test block" >&2
+            exit 1
+        fi
+        if command -v systemd-run >/dev/null 2>&1; then
+            safe_unit="netwatch-expire-$(printf '%s' "${TARGET_IP}" | sha256sum | cut -c1-12)"
+            systemd-run --unit="${safe_unit}" --on-active=120 --timer-property=AccuracySec=1s "${0}" unblock "${TARGET_IP}" test-safe-timeout >/dev/null 2>&1 || { log_message "add" "${TARGET_IP}" "timed" "test-safe" "FAILED_EXPIRATION_TIMER"; return 1; }
+        else
+            log_message "add" "${TARGET_IP}" "timed" "test-safe" "FAILED_EXPIRATION_TIMER_UNAVAILABLE"
+            return 1
+        fi
         echo "Safe test block active for 120 seconds. Will lift automatically."
         exit 0
         ;;
@@ -303,7 +408,7 @@ fi
 
 if [[ -z "${SRC_IP}" ]]; then
     log_message "error" "UNKNOWN" "none" "none" "PARSE_FAILED_NO_SRCIP"
-    exit 0
+    exit 1
 fi
 
 # Determine block type according to NetWatch Contract:
@@ -315,11 +420,20 @@ if [[ "${RULE_ID}" == "100111" ]]; then
 fi
 
 if [[ "${COMMAND}" == "add" ]]; then
-    block_ip "${SRC_IP}" "${BLOCK_TYPE}" "${RULE_ID}"
+    if ! block_ip "${SRC_IP}" "${BLOCK_TYPE}" "${RULE_ID}"; then
+        exit 1
+    fi
+    if [[ "${BLOCK_TYPE}" == "timed" && -n "${SRC_IP}" ]] && command -v systemd-run >/dev/null 2>&1; then
+        safe_unit="netwatch-expire-$(printf '%s' "${SRC_IP}" | sha256sum | cut -c1-12)"
+        systemd-run --unit="${safe_unit}" --on-active=180 --timer-property=AccuracySec=1s "${0}" unblock "${SRC_IP}" "${RULE_ID}-timeout" >/dev/null 2>&1 || log_message "add" "${SRC_IP}" "timed" "${RULE_ID}" "FAILED_EXPIRATION_TIMER"
+    fi
 elif [[ "${COMMAND}" == "delete" ]]; then
-    unblock_ip "${SRC_IP}" "${RULE_ID}"
+    if ! unblock_ip "${SRC_IP}" "${RULE_ID}"; then
+        exit 1
+    fi
 else
     log_message "unknown" "${SRC_IP}" "${BLOCK_TYPE}" "${RULE_ID}" "UNKNOWN_COMMAND_${COMMAND}"
+    exit 1
 fi
 
 exit 0

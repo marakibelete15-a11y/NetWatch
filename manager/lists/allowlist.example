@@ -1,7 +1,5 @@
-# Purpose: Example-only allowlist format for protected lab systems; contains no real addresses. Runs on: Linux Wazuh manager and authorized response hosts.
-# NetWatch Protected Infrastructure Allowlist (RFC 5737 synthetic examples)
+# Purpose: Example-only allowlist. Copy reviewed entries to manager/lists/allowlist.
 127.0.0.1
 ::1
-192.0.2.1
-192.0.2.2
-192.0.2.128/25
+10.54.175.191
+# Add exact administrator IP addresses or narrow management networks here.

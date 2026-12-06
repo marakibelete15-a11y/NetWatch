@@ -1,0 +1,11 @@
+[Unit]
+Description=Restore NetWatch Active Response permanent block state after reboot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /opt/netwatch/scripts/netwatch-firewall-restore.sh
+
+[Install]
+WantedBy=multi-user.target

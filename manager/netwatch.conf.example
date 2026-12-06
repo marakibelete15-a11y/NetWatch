@@ -1,0 +1,5 @@
+# NetWatch central runtime configuration. Copy to /etc/netwatch/netwatch.conf.
+# Update NETWATCH_MANAGER_IP whenever the Fedora manager address or hotspot changes.
+NETWATCH_MANAGER_IP=10.54.175.191
+NETWATCH_FIREWALL_BACKEND=auto
+NETWATCH_ALLOWLIST_FILE=/var/ossec/etc/lists/allowlist

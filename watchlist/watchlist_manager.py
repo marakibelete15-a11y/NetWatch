@@ -64,8 +64,8 @@ class WatchlistManager:
             logger.error("Failed to load watchlist state from %s: %s", self.state_file, err)
             self.entries = {}
 
-    def save_state(self) -> None:
-        """Atomically persist state to JSON file."""
+    def save_state(self) -> bool:
+        """Atomically persist state to JSON file and report success."""
         os.makedirs(os.path.dirname(os.path.abspath(self.state_file)), exist_ok=True)
         tmp_path = f"{self.state_file}.tmp"
         try:
@@ -74,8 +74,10 @@ class WatchlistManager:
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(tmp_path, self.state_file)
+            return True
         except OSError as err:
             logger.error("Failed to save watchlist state to %s: %s", self.state_file, err)
+            return False
 
     def write_audit_log(self, action: str, ip: str, reason: str, details: str = "") -> None:
         """Append an entry to the human-readable audit log file (FR-2.11)."""
@@ -128,7 +130,8 @@ class WatchlistManager:
                 entry.setdefault("reasons", [entry.get("reason", "unknown")]).append(reason)
             logger.info("Updated existing watchlist offender %s (total hits: %d)", validated, entry["hit_count"])
             self.write_audit_log("UPDATE", validated, reason, f"hit_count={entry['hit_count']} rule={rule_id}")
-            self.save_state()
+            if not self.save_state():
+                return False
             return True
 
         # New offender
@@ -143,7 +146,8 @@ class WatchlistManager:
         }
         logger.info("Enrolled new offender on watchlist: %s (reason: %s)", validated, reason)
         self.write_audit_log("ADD", validated, reason, f"rule={rule_id or 'manual'}")
-        self.save_state()
+        if not self.save_state():
+            return False
         return True
 
     def remove_offender(self, raw_ip: str, admin_user: str = "admin") -> bool:
@@ -165,7 +169,9 @@ class WatchlistManager:
             return False
 
         del self.entries[ip]
-        self.save_state()
+        if not self.save_state():
+            self.load_state()
+            return False
         self.write_audit_log("REMOVE", ip, "admin_action", f"user={admin_user}")
         logger.info("Removed %s from watchlist by %s", ip, admin_user)
         return True

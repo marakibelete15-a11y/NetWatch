@@ -13,6 +13,7 @@ All NetWatch custom detection rules are assigned unique identifiers within the r
 | **100112** | Brute force over threshold | 10 | T1110 (Brute Force) | 8 failed logins within 120 seconds from the same source IP (`<frequency>8</frequency>`, `<timeframe>120</timeframe>`) | Permanent block + enrolled in `watchlist-ips` |
 | **100120** | Firewall drop / refused base rule | 3 | T1046 (Network Service Discovery) | Single dropped or rejected connection attempt recorded in iptables, nftables, or Windows Defender Firewall logs | None (collector rule) |
 | **100121** | Port scan over threshold | 10 | T1046 (Network Service Discovery) | 10 firewall drops/refusals within 60 seconds from the same source IP (`<frequency>10</frequency>`, `<timeframe>60</timeframe>`) | Permanent block + enrolled in `watchlist-ips` |
+| **100122** | Windows Defender Firewall drop/refused base rule | 3 | T1046 (Network Service Discovery) | Single dropped/rejected Windows Defender Firewall connection | None (collector rule) |
 | **100130** | Any activity from IP in `watchlist-ips` | 9 | T1078 (Valid Accounts) | Any log (authentication, web request, or network packet) where `srcip` matches Wazuh CDB list `etc/lists/watchlist-ips` | Alert only (no duplicate block command) |
 
 ## Configuration Notes (FR-3.9)

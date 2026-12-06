@@ -18,7 +18,7 @@ echo "=== NetWatch Manager Installation (Fedora) ==="
 
 # 1. Update system and install dependencies using dnf
 echo "[*] Installing prerequisite packages via dnf..."
-dnf install -y curl tar python3 python3-pip python3-pyyaml python3-requests firewalld libxml2
+dnf install -y curl tar python3 python3-pip python3-pyyaml python3-requests firewalld libxml2 nftables
 
 # 2. Configure firewalld ports (1514, 1515, 55000, 443)
 echo "[*] Configuring firewalld rules for Wazuh Manager ports..."
@@ -35,7 +35,7 @@ else
 fi
 
 # 3. Official Wazuh Quickstart Installation with -i (ignore OS check) for Fedora
-WAZUH_VERSION="4.8"
+WAZUH_VERSION="4.14.10"
 if ! systemctl is-active --quiet wazuh-manager; then
     echo "[*] Downloading official Wazuh installation assistant..."
     curl -sO https://packages.wazuh.com/${WAZUH_VERSION}/wazuh-install.sh
@@ -56,6 +56,7 @@ mkdir -p /opt/netwatch/cti
 mkdir -p /opt/netwatch/watchlist
 
 chown -R wazuh:wazuh /var/ossec/etc/lists 2>/dev/null || true
+chown -R root:ossec /opt/netwatch/cti /opt/netwatch/watchlist 2>/dev/null || true
 chmod 750 /var/lib/netwatch
 chmod 750 /var/log/netwatch
 
@@ -73,6 +74,28 @@ if [[ -f "${NETWATCH_ROOT}/manager/rules/local_rules.xml" ]]; then
     chown wazuh:wazuh /var/ossec/etc/rules/local_rules.xml 2>/dev/null || true
 fi
 
+# 5b. Deploy NetWatch CTI and watchlist Python packages
+if [[ -d "${NETWATCH_ROOT}/cti" ]]; then
+    cp -a "${NETWATCH_ROOT}/cti" /opt/netwatch/
+fi
+if [[ -d "${NETWATCH_ROOT}/watchlist" ]]; then
+    cp -a "${NETWATCH_ROOT}/watchlist" /opt/netwatch/
+fi
+mkdir -p /opt/netwatch/scripts
+if [[ -f "${NETWATCH_ROOT}/scripts/netwatch-firewall-restore.sh" ]]; then
+    install -m 750 "${NETWATCH_ROOT}/scripts/netwatch-firewall-restore.sh" /opt/netwatch/scripts/netwatch-firewall-restore.sh
+fi
+mkdir -p /etc/netwatch
+if [[ -f "${NETWATCH_ROOT}/cti/config.yaml" ]]; then
+    cp -n "${NETWATCH_ROOT}/cti/config.yaml" /etc/netwatch/cti.yaml
+elif [[ -f "${NETWATCH_ROOT}/cti/config.example.yaml" ]]; then
+    cp "${NETWATCH_ROOT}/cti/config.example.yaml" /etc/netwatch/cti.yaml
+fi
+if [[ -f "${NETWATCH_ROOT}/manager/netwatch.conf.example" ]]; then
+    cp -n "${NETWATCH_ROOT}/manager/netwatch.conf.example" /etc/netwatch/netwatch.conf
+fi
+cp -n "${NETWATCH_ROOT}/manager/lists/allowlist" /var/ossec/etc/lists/allowlist 2>/dev/null || cp -n "${NETWATCH_ROOT}/manager/lists/allowlist.example" /var/ossec/etc/lists/allowlist 2>/dev/null || true
+
 # 6. Initialize CDB Lists
 touch /var/ossec/etc/lists/blacklisted-ips
 touch /var/ossec/etc/lists/watchlist-ips
@@ -87,7 +110,7 @@ fi
 # 7. Merge NetWatch Configuration Snippet into ossec.conf
 if [[ -f /var/ossec/etc/ossec.conf && -x "${NETWATCH_ROOT}/scripts/merge-ossec-conf.sh" ]]; then
     echo "[*] Merging NetWatch configuration snippet into /var/ossec/etc/ossec.conf..."
-    "${NETWATCH_ROOT}/scripts/merge-ossec-conf.sh" /var/ossec/etc/ossec.conf "${NETWATCH_ROOT}/manager/ossec.conf.example" || true
+    "${NETWATCH_ROOT}/scripts/merge-ossec-conf.sh" /var/ossec/etc/ossec.conf "${NETWATCH_ROOT}/manager/ossec.conf.example" || exit 1
 fi
 
 # 8. Deploy Systemd Services and Timers
@@ -98,6 +121,13 @@ cp -f "${NETWATCH_ROOT}/systemd/"*.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now cti.timer
 systemctl enable --now watchlist.timer
+
+# 8b. Deploy Active Response firewall state restoration
+if [[ -f "${NETWATCH_ROOT}/systemd/netwatch-firewall-restore.service" ]]; then
+    cp -f "${NETWATCH_ROOT}/systemd/netwatch-firewall-restore.service" /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl enable --now netwatch-firewall-restore.service
+fi
 
 # 9. Restart Wazuh Manager
 if systemctl is-active --quiet wazuh-manager; then

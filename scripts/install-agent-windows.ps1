@@ -38,7 +38,7 @@ if (-not (Test-Path $DownloadDir)) {
 }
 
 # 1. Download official Wazuh Agent MSI installer
-$MsiUrl = "https://packages.wazuh.com/4.x/windows/wazuh-agent-4.8.0-1.msi"
+$MsiUrl = "https://packages.wazuh.com/4.x/windows/wazuh-agent-4.14.10-1.msi"
 $MsiPath = Join-Path $DownloadDir "wazuh-agent.msi"
 
 Write-Host "[*] Downloading official Wazuh Agent MSI installer..."
@@ -67,9 +67,20 @@ if (Test-Path $SourcePS1) {
     Copy-Item -Path $SourcePS1 -Destination (Join-Path $ARDir "netwatch-block.ps1") -Force
 }
 
+# 4. Deploy NetWatch agent configuration and Sysmon configuration
+$AgentConfig = Join-Path $NetWatchRoot "agents\windows\ossec-agent.conf"
+if (Test-Path $AgentConfig) {
+    $AgentConfigDst = "C:\Program Files (x86)\ossec-agent\ossec.conf"
+    if (-not (Test-Path $AgentConfigDst)) { Copy-Item -Path $AgentConfig -Destination $AgentConfigDst -Force }
+}
+$SysmonConfig = Join-Path $NetWatchRoot "agents\windows\sysmon-config.xml"
+if (Test-Path $SysmonConfig) { Copy-Item -Path $SysmonConfig -Destination "C:\Windows\Temp\NetWatchSetup\sysmon-config.xml" -Force }
+
 # 4. Deploy Allowlist
 $AllowlistDst = "C:\ProgramData\NetWatch\allowlist.txt"
-$SourceAllow = Join-Path $NetWatchRoot "active-response\allowlist.example"
+$NetWatchConf = "C:\ProgramData\NetWatch\netwatch.conf"
+Set-Content -Path $NetWatchConf -Value "NETWATCH_MANAGER_IP=$ManagerHost`nNETWATCH_ALLOWLIST_FILE=$AllowlistDst" -Encoding UTF8 -Force
+$SourceAllow = Join-Path $NetWatchRoot "manager\lists\allowlist"
 if ((-not (Test-Path $AllowlistDst)) -and (Test-Path $SourceAllow)) {
     Copy-Item -Path $SourceAllow -Destination $AllowlistDst -Force
 }

@@ -25,25 +25,25 @@
   <!-- Permanent block on CTI IoC match (Rule 100100) -->
   <active-response>
     <command>netwatch-block-linux</command>
-    <location>local</location>
+    <location>all</location>
     <rules_id>100100</rules_id>
   </active-response>
   <active-response>
     <command>netwatch-block-windows</command>
-    <location>local</location>
+    <location>all</location>
     <rules_id>100100</rules_id>
   </active-response>
 
   <!-- Timed block on repeated failed logins below threshold (Rule 100111) -->
   <active-response>
     <command>netwatch-block-linux</command>
-    <location>local</location>
+    <location>all</location>
     <rules_id>100111</rules_id>
     <timeout>180</timeout>
   </active-response>
   <active-response>
     <command>netwatch-block-windows</command>
-    <location>local</location>
+    <location>all</location>
     <rules_id>100111</rules_id>
     <timeout>180</timeout>
   </active-response>
@@ -51,24 +51,24 @@
   <!-- Permanent block on Brute Force threshold exceeded (Rule 100112) -->
   <active-response>
     <command>netwatch-block-linux</command>
-    <location>local</location>
+    <location>all</location>
     <rules_id>100112</rules_id>
   </active-response>
   <active-response>
     <command>netwatch-block-windows</command>
-    <location>local</location>
+    <location>all</location>
     <rules_id>100112</rules_id>
   </active-response>
 
   <!-- Permanent block on Port Scan threshold exceeded (Rule 100121) -->
   <active-response>
     <command>netwatch-block-linux</command>
-    <location>local</location>
+    <location>all</location>
     <rules_id>100121</rules_id>
   </active-response>
   <active-response>
     <command>netwatch-block-windows</command>
-    <location>local</location>
+    <location>all</location>
     <rules_id>100121</rules_id>
   </active-response>
 </ossec_config>

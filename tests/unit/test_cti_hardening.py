@@ -166,6 +166,30 @@ def test_feed_parse_error_preserves_old_list(tmp_path: Path) -> None:
     assert output_target.read_text(encoding="utf-8") == initial_content
 
 
+
+
+def test_partial_feed_failure_merges_existing_indicators(tmp_path: Path) -> None:
+    output_target = tmp_path / "blacklisted-ips"
+    output_target.write_text("198.51.100.50:\n198.51.100.51:\n")
+    config = {"output_path": str(output_target), "settings": {}, "feeds": [
+        {"name": "healthy", "enabled": True, "url": "https://threats.invalid/healthy.json", "parser": "plaintext"},
+        {"name": "failed", "enabled": True, "url": "https://threats.invalid/failed.json", "parser": "plaintext"},
+    ]}
+    def fake_get(url, **kwargs):
+        response = MagicMock()
+        response.raise_for_status.return_value = None
+        response.text = "198.51.100.60\n" if "healthy" in url else None
+        if "failed" in url:
+            raise Exception("connection failed")
+        return response
+    with patch("cti.main.requests.get", side_effect=fake_get):
+        exit_code = run_pipeline(config=config, reference_year=2026)
+    assert exit_code == 0
+    lines = set(output_target.read_text().splitlines())
+    assert "198.51.100.50:" in lines
+    assert "198.51.100.51:" in lines
+    assert "198.51.100.60:" in lines
+
 # ==============================================================================
 # Diff Metrics and Compilation Tests (FR-2.6, FR-2.8)
 # ==============================================================================
@@ -185,7 +209,7 @@ def test_load_existing_cdb_ips(tmp_path: Path) -> None:
 def test_compile_cdb_list_missing_binary() -> None:
     """Verify compile_cdb_list handles missing wazuh-makelists gracefully in dev environments."""
     result = compile_cdb_list(makelists_path="/nonexistent/wazuh-makelists")
-    assert result is True  # Skipped gracefully without crashing
+    assert result is False  # Missing binary is an explicit operational failure
 
 
 def test_compile_cdb_list_execution() -> None:

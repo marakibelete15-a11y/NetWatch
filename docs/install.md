@@ -69,7 +69,7 @@ sudo firewall-cmd --list-ports
 ### Step 4: Run Official Wazuh Installer with `-i` (Ignore OS Check)
 The official Wazuh Quickstart installer checks for enterprise distributions (RHEL, Ubuntu, AlmaLinux). Because Fedora is an upstream community distribution, pass the `-i` (or `--ignore-check`) flag to allow the installer to proceed:
 ```bash
-curl -sO https://packages.wazuh.com/4.8/wazuh-install.sh
+curl -sO https://packages.wazuh.com/4.14.10/wazuh-install.sh
 chmod +x wazuh-install.sh
 sudo bash ./wazuh-install.sh -a -i
 ```

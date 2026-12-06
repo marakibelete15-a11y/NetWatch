@@ -13,7 +13,3 @@ __pycache__/
 cti/config.yaml
 active-response/allowlist
 manager/lists/allowlist
-cti/config.yaml
-.env
-__pycache__/
-.pytest_cache/

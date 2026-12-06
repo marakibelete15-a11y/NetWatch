@@ -45,19 +45,29 @@
     <group>authentication_failures,brute_force,</group>
   </rule>
 
-  <!-- Rule 100120: Firewall drop / refused connection base rule -->
+  <!-- Rule 100120: Linux firewall drop / refused base rule -->
   <rule id="100120" level="3">
-    <decoded_as>netwatch-firewall</decoded_as>
-    <description>NetWatch: Inbound packet dropped or refused by host firewall from $(srcip)</description>
+    <decoded_as>netwatch-linux-firewall</decoded_as>
+    <description>NetWatch: Inbound packet dropped or refused by Linux host firewall from $(srcip)</description>
     <mitre>
       <id>T1046</id>
     </mitre>
-    <group>firewall_drop,</group>
+    <group>firewall_drop,linux_firewall,</group>
   </rule>
 
-  <!-- Rule 100121: Port scan over threshold (permanent block & watchlist trigger) -->
+  <!-- Rule 100122: Windows firewall drop / refused base rule -->
+  <rule id="100122" level="3">
+    <decoded_as>netwatch-windows-firewall</decoded_as>
+    <description>NetWatch: Inbound packet dropped or refused by Windows Defender Firewall from $(srcip)</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+    <group>firewall_drop,windows_firewall,</group>
+  </rule>
+
+  <!-- Rule 100121: Port scan over threshold (permanent block &amp; watchlist trigger) -->
   <rule id="100121" level="10" frequency="10" timeframe="60">
-    <if_matched_sid>100120</if_matched_sid>
+    <if_matched_group>firewall_drop</if_matched_group>
     <same_source_ip />
     <description>NetWatch: Network port scan detected over threshold from $(srcip)</description>
     <mitre>

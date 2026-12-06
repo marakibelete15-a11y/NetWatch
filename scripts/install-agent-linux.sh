@@ -50,10 +50,37 @@ if [[ -f "${NETWATCH_ROOT}/active-response/linux/netwatch-block.sh" ]]; then
     chown root:ossec /var/ossec/active-response/bin/netwatch-block.sh 2>/dev/null || chown root:root /var/ossec/active-response/bin/netwatch-block.sh
 fi
 
+# 4. Deploy NetWatch agent logging and active-response configuration
+if [[ -f "${NETWATCH_ROOT}/agents/ubuntu/agent.conf" ]]; then
+    if [[ ! -f /var/ossec/etc/ossec.conf ]]; then
+        cp "${NETWATCH_ROOT}/agents/ubuntu/agent.conf" /var/ossec/etc/ossec.conf
+    else
+        cp -p /var/ossec/etc/ossec.conf "/var/ossec/etc/ossec.conf.bak.netwatch.$(date +%Y%m%d_%H%M%S)"
+    fi
+    sed -i "s#<address>[^<]*</address>#<address>${MANAGER_HOST}</address>#" /var/ossec/etc/ossec.conf
+fi
+if [[ -f "${NETWATCH_ROOT}/agents/ubuntu/audit.rules" ]]; then
+    install -m 640 "${NETWATCH_ROOT}/agents/ubuntu/audit.rules" /etc/audit/rules.d/netwatch.rules
+    augenrules --load 2>/dev/null || true
+fi
+
 # 4. Deploy Allowlist
+mkdir -p /etc/netwatch
+printf 'NETWATCH_MANAGER_IP=%s\nNETWATCH_FIREWALL_BACKEND=auto\nNETWATCH_ALLOWLIST_FILE=/var/ossec/etc/lists/allowlist\n' "${MANAGER_HOST}" > /etc/netwatch/netwatch.conf
+chmod 640 /etc/netwatch/netwatch.conf
 if [[ -f "${NETWATCH_ROOT}/active-response/allowlist.example" ]]; then
     mkdir -p /var/ossec/etc/lists
-    cp -n "${NETWATCH_ROOT}/active-response/allowlist.example" /var/ossec/etc/lists/allowlist
+    cp -n "${NETWATCH_ROOT}/manager/lists/allowlist" /var/ossec/etc/lists/allowlist
+fi
+
+# 5. Install reboot restoration for permanent NetWatch state
+if [[ -f "${NETWATCH_ROOT}/scripts/netwatch-firewall-restore.sh" ]]; then
+    install -m 750 "${NETWATCH_ROOT}/scripts/netwatch-firewall-restore.sh" /opt/netwatch/scripts/netwatch-firewall-restore.sh
+fi
+if [[ -f "${NETWATCH_ROOT}/systemd/netwatch-firewall-restore.service" ]]; then
+    cp -f "${NETWATCH_ROOT}/systemd/netwatch-firewall-restore.service" /etc/systemd/system/
+    systemctl daemon-reload
+    systemctl enable netwatch-firewall-restore.service
 fi
 
 # 5. Enable and start services

@@ -57,9 +57,13 @@ def run_alerts_ingestion(
             state_changed = True
 
     if state_changed:
-        manager.sync_cdb()
-        if compile_cdb:
-            compile_cdb_list(makelists_path)
+        written = manager.sync_cdb()
+        if written != len(manager.entries):
+            logger.error("Watchlist CDB synchronization wrote %d of %d entries", written, len(manager.entries))
+            return 1
+        if compile_cdb and not compile_cdb_list(makelists_path):
+            logger.error("Watchlist CDB compilation failed")
+            return 1
     else:
         logger.debug("No watchlist state changes detected during scan.")
 
@@ -183,7 +187,9 @@ def main(argv: List[str] | None = None) -> int:
         if success:
             manager.sync_cdb()
             if args.compile:
-                compile_cdb_list(args.makelists_path)
+                if not compile_cdb_list(args.makelists_path):
+                    print("Failed to compile watchlist CDB list.")
+                    return 1
             print(f"Successfully added {args.ip} to watchlist.")
             return 0
         else:
@@ -195,7 +201,9 @@ def main(argv: List[str] | None = None) -> int:
         if success:
             manager.sync_cdb()
             if args.compile:
-                compile_cdb_list(args.makelists_path)
+                if not compile_cdb_list(args.makelists_path):
+                    print("Failed to compile watchlist CDB list.")
+                    return 1
             print(f"Successfully removed {args.ip} from watchlist.")
             return 0
         else:

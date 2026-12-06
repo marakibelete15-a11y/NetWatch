@@ -103,11 +103,8 @@ def compile_cdb_list(makelists_path: str = "/var/ossec/bin/wazuh-makelists") -> 
         False if execution failed with an error.
     """
     if not os.path.exists(makelists_path):
-        logger.info(
-            "Wazuh makelists binary not found at '%s'; skipping CDB compilation (normal in offline dev/test environments)",
-            makelists_path,
-        )
-        return True
+        logger.error("Wazuh makelists binary not found at '%s'; CDB compilation failed", makelists_path)
+        return False
 
     logger.info("Compiling Wazuh CDB lists with: %s", makelists_path)
     try:
@@ -381,8 +378,8 @@ def run_pipeline(
 
     total_count = len(all_validated_ips)
 
-    # FR-2.7 / 7.3: Resilience check
-    if (successful_feeds == 0 or total_count == 0) and len(existing_ips) > 0 and not input_file:
+    # FR-2.7 / 7.3: Preserve the old list on total failure.
+    if successful_feeds == 0 and len(existing_ips) > 0 and not input_file:
         logger.error(
             "Feed update failed (successful=%d, failed=%d, valid_ips=%d). Preserving existing list of %d indicators at %s intact (FR-2.7, 7.3).",
             successful_feeds,
@@ -392,6 +389,10 @@ def run_pipeline(
             output_path,
         )
         return 1
+
+    if failed_feeds > 0 and len(existing_ips) > 0 and not input_file:
+        all_validated_ips.update(existing_ips)
+        total_count = len(all_validated_ips)
 
     added_ips = all_validated_ips - existing_ips
     removed_ips = existing_ips - all_validated_ips
@@ -415,7 +416,9 @@ def run_pipeline(
         return 1
 
     if compile_cdb_flag:
-        compile_cdb_list(makelists_path)
+        if not compile_cdb_list(makelists_path):
+            logger.error("CTI source list was written, but Wazuh CDB compilation failed")
+            return 1
 
     logger.info("CTI pipeline completed successfully.")
     return 0
