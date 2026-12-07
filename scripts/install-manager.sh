@@ -64,15 +64,31 @@ chmod 750 /var/log/netwatch
 NETWATCH_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 echo "[*] Deploying NetWatch decoders and rules from ${NETWATCH_ROOT}..."
 
+BACKUP_DIR="/var/ossec/etc/netwatch-backups/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$BACKUP_DIR"
+
+for file in \
+    /var/ossec/etc/rules/netwatch_rules.xml \
+    /var/ossec/etc/decoders/netwatch_decoders.xml
+do
+    if [[ -f "$file" ]]; then
+        cp -a "$file" "$BACKUP_DIR/"
+    fi
+done
+
 if [[ -f "${NETWATCH_ROOT}/manager/decoders/local_decoder.xml" ]]; then
-    cp -f "${NETWATCH_ROOT}/manager/decoders/local_decoder.xml" /var/ossec/etc/decoders/local_decoder.xml
-    chown wazuh:wazuh /var/ossec/etc/decoders/local_decoder.xml 2>/dev/null || true
+    install -o wazuh -g wazuh -m 660 \
+        "${NETWATCH_ROOT}/manager/decoders/local_decoder.xml" \
+        /var/ossec/etc/decoders/netwatch_decoders.xml
 fi
 
 if [[ -f "${NETWATCH_ROOT}/manager/rules/local_rules.xml" ]]; then
-    cp -f "${NETWATCH_ROOT}/manager/rules/local_rules.xml" /var/ossec/etc/rules/local_rules.xml
-    chown wazuh:wazuh /var/ossec/etc/rules/local_rules.xml 2>/dev/null || true
+    install -o wazuh -g wazuh -m 660 \
+        "${NETWATCH_ROOT}/manager/rules/local_rules.xml" \
+        /var/ossec/etc/rules/netwatch_rules.xml
 fi
+
+echo "[+] NetWatch rules and decoders deployed."
 
 # 5b. Deploy NetWatch CTI and watchlist Python packages
 if [[ -d "${NETWATCH_ROOT}/cti" ]]; then
