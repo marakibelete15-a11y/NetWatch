@@ -15,7 +15,7 @@
 
   <!-- Rule 100110: Failed-login base rule (aggregates SSH, PAM, Windows 4625) -->
   <rule id="100110" level="3" noalert="1">
-    <if_sid>5710, 5716, 5503, 60122</if_sid>
+    <if_sid>5710, 5716, 5503, 60122, 5760</if_sid>
     <description>NetWatch: Base failed login attempt (SSH or Windows logon/RDP)</description>
     <mitre>
       <id>T1110</id>
